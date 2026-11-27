@@ -1,0 +1,16 @@
+# 运行产物与本地环境
+reports/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.state/
+*.zip
+*.zip.tmp
+
+# 私有配置与凭据，永远不要提交
+config.json
+.env
+.env.*
+credentials
+.aws/

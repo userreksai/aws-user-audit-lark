@@ -1,0 +1,44 @@
+// 汇总端私有配置：复制为 config.json，填写后 chmod 600；不要提交到 Git。支持 // 注释。
+// 汇总端不访问 AWS、不需要 AWS 凭据；账号数据来自各 Lambda 写入的 Lark 电子表格工作表。
+{
+  // ---- Lark 电子表格（与 Lambda 使用同一个自建应用、同一个电子表格）----
+  "LARK_APP_ID": "",
+  "LARK_APP_SECRET": "",
+  // 电子表格链接 /sheets/ 后面那一段
+  "LARK_SPREADSHEET_TOKEN": "",
+  // 国际版 https://open.larksuite.com；国内飞书 https://open.feishu.cn
+  "LARK_OPEN_DOMAIN": "https://open.larksuite.com",
+  // 要汇总的工作表，顺序即邮件中账号的顺序。每个账号的 Lambda 写一个工作表（LARK_SHEET_TITLE）。
+  // 某个工作表缺失、未按时写入或校验失败时，该账号在 PDF 和邮件中标记“不完整”。
+  "LARK_SHEETS": ["01"],
+
+  // ---- 统计窗口：必须与每个 Lambda 的 REPORT_START_TIME / REPORT_END_TIME 一致 ----
+  // 前一天 10:00（包含）至报表日 10:00（不含），北京时间
+  "REPORT_START_TIME": "10:00",
+  "REPORT_END_TIME": "10:00",
+
+  // ---- 本地归档（相对路径以本文件所在目录为起点）----
+  // reports/<账号ID>/<报表日>/report.json + PDF
+  "OUTPUT_DIRECTORY": "reports",
+  // 邮件投递记录与锁，仅运行用户可访问
+  "STATE_DIRECTORY": ".state",
+  // 可选中文 TTF/TTC；留空自动寻找文泉驿/宋体，否则使用内置中文 CID 字体
+  "PDF_FONT_PATH": "",
+
+  // ---- 邮件（由本服务器发送）----
+  // 定时任务每个北京时间自然日最多自动发一封：1 开启，0 只生成 PDF 不自动发信
+  "AUTO_MAIL_MAX_PER_DAY": 1,
+  "SMTP_HOST": "",
+  // 465 用 ssl；587 通常用 starttls
+  "SMTP_PORT": 465,
+  "SMTP_SECURITY": "ssl",
+  "SMTP_TIMEOUT": 30,
+  // 完整发件邮箱，同时作为 SMTP 登录账号
+  "SMTP_USERNAME": "",
+  // 邮箱授权码或密码
+  "SMTP_AUTH_CODE": "",
+  "MAIL_RECIPIENTS": [],
+  "MAIL_CC": [],
+  "MAIL_SUBJECT": "AWS账号操作审计日报",
+  "MAIL_SENDER_NAME": ""
+}
