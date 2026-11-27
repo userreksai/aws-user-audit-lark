@@ -115,21 +115,18 @@ class FakeLark:
     def write_rows(self, sheet_id, first_row, rows, width):
         sheet = self._sheet(sheet_id)
         self._check_width(sheet, width)
+        if first_row + len(rows) - 1 > len(sheet["rows"]):
+            # 与真实接口一致：写入范围不能超出工作表现有行数。
+            raise LarkApiError("写入单元格", 90202, "range in request is wrong")
         self.calls.append(("write", first_row, len(rows)))
         for offset, values in enumerate(rows):
-            while len(sheet["rows"]) < first_row + offset:
-                sheet["rows"].append([""] * sheet["columns"])
             target = sheet["rows"][first_row + offset - 1]
             for column, value in enumerate(values):
                 target[column] = value
 
-    def append_rows(self, sheet_id, rows, width):
+    def add_rows(self, sheet_id, count):
         sheet = self._sheet(sheet_id)
-        self._check_width(sheet, width)
-        last = max((index for index, row in enumerate(sheet["rows"]) if any(row)), default=-1)
-        for offset, values in enumerate(rows):
-            row = list(values) + [""] * (sheet["columns"] - len(values))
-            sheet["rows"].insert(last + 1 + offset, row)
+        sheet["rows"].extend([""] * sheet["columns"] for _ in range(count))
 
     def delete_rows(self, sheet_id, first_row, last_row):
         sheet = self._sheet(sheet_id)
@@ -248,6 +245,22 @@ class LambdaWriteTests(unittest.TestCase):
         self.assertEqual(rows[1][:codec.WIDTH], codec.HEADER)
         self.assertEqual(sum(1 for row in rows if any(row)), 2 + meta["event_rows"])
         self.assertGreaterEqual(lark.sheets["01"]["columns"], codec.WIDTH)
+
+    def test_write_more_rows_than_default_grid_then_shrink(self):
+        lark = FakeLark(columns=14)
+        big = direct_report()
+        template = big["events"][0]
+        big["events"] = [dict(template, event_id=f"x{i}") for i in range(934)]
+        big["metadata"]["counts"] = {c: (934 if c == template["category"] else 0) for c in codec.CATEGORIES}
+        big["metadata"]["failed_or_partial"] = 0 if not template["failed"] else 934
+        lambda_collector.write_sheet(lark, big, "01")
+        rows = lark.sheets["01"]["rows"]
+        self.assertEqual(sum(1 for row in rows if any(row)), 2 + 934)
+        lambda_collector.write_sheet(lark, direct_report(), "01")
+        rows = lark.sheets["01"]["rows"]
+        self.assertEqual(sum(1 for row in rows if any(row)), 2 + len(direct_report()["events"]))
+        meta = codec.parse_meta(rows[0][:3])
+        self.assertEqual(codec.decode_events(meta, [r[:codec.WIDTH] for r in rows[1:]])[0]["event_id"], "e1")
 
     def test_settings_validation(self):
         env = {"LARK_APP_ID": "a", "LARK_APP_SECRET": "b", "LARK_SPREADSHEET_TOKEN": "ICCKsRdaJhCzMItd25plkoBMgNe",

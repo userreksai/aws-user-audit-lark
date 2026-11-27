@@ -141,7 +141,7 @@ def collect_account(settings, audit_date, start, end, *, session_factory=None):
 
 
 def write_sheet(client, report, sheet_title, *, run_id=""):
-    """整表覆盖：先标记写入中 → 删除旧数据行 → 追加标题和事件 → 校验行数 → 标记写入完成。"""
+    """整表覆盖：标记写入中 → 删除旧数据行 → 增加所需行数 → 按准确范围写入标题和事件 → 回读核对 → 标记写入完成。"""
     writing, done, rows = encode_report(report, sheet_title=sheet_title, run_id=run_id)
     sheet = client.ensure_sheet(sheet_title)
     sheet_id = sheet["sheet_id"]
@@ -151,7 +151,9 @@ def write_sheet(client, report, sheet_title, *, run_id=""):
     client.write_rows(sheet_id, 1, [writing], META_WIDTH)
     if sheet["row_count"] > 1:
         client.delete_rows(sheet_id, 2, sheet["row_count"])
-    client.append_rows(sheet_id, rows, WIDTH)
+    # 删除后只剩第 1 行；再增加 标题+事件+1 行空行（回读核对时确认数据后面没有残留）。
+    client.add_rows(sheet_id, len(rows) + 1)
+    client.write_rows(sheet_id, 2, rows, WIDTH)
     # 回读第 1 列核对：标题 1 行 + 事件 N 行都在第 2 行开始的位置。
     expected = len(rows)
     check = client.read_rows(sheet_id, 2, 1 + expected + 1, 1)

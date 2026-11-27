@@ -2,7 +2,7 @@
 
 Lambda 采集端与汇总端各带一份相同副本（tests 会校验一致）：
 - 自建应用 App ID / App Secret 获取 tenant_access_token（缓存，提前 5 分钟刷新）
-- 查询 / 新增工作表、整段写入、追加行、删除行、读取范围
+- 查询 / 新增工作表、增加行列、按范围写入、删除行、读取范围
 
 错误信息只包含 Lark 返回的 code/msg/log_id，不包含 App Secret 或 token。
 """
@@ -206,12 +206,14 @@ class LarkSheetsClient:
                       {"valueRange": {"range": self._range(sheet_id, 1, start, width, start + len(chunk) - 1),
                                       "values": chunk}}, action="写入单元格")
 
-    def append_rows(self, sheet_id, rows, width):
-        """在已有数据之后追加行（自动插入新行）。"""
-        for _, chunk in self._chunks(rows):
-            self.call("POST", f"/sheets/v2/spreadsheets/{self.token}/values_append",
-                      {"valueRange": {"range": self._range(sheet_id, 1, 1, width, 1), "values": chunk}},
-                      query={"insertDataOption": "INSERT_ROWS"}, action="追加行")
+    def add_rows(self, sheet_id, count):
+        """在工作表末尾增加空白行（官方“增加行列”接口，单次最多 5000 行）。"""
+        while count > 0:
+            step = min(count, DELETE_CHUNK_ROWS)
+            self.call("POST", f"/sheets/v2/spreadsheets/{self.token}/dimension_range",
+                      {"dimension": {"sheetId": sheet_id, "majorDimension": "ROWS", "length": step}},
+                      action="增加行")
+            count -= step
 
     def add_columns(self, sheet_id, count):
         """在工作表末尾增加列（新建工作表默认列数可能少于本程序需要的列数）。"""
